@@ -1,7 +1,9 @@
 import type {
+  ArrangeDeckMeta,
   Card,
   CardColor,
   CardKey,
+  CardType,
   CardUse,
   DamageNature,
   EquipAreaView,
@@ -21,6 +23,7 @@ export interface RuntimeSkill {
   id: string;
   source: 'innate' | 'acquired' | 'huashen';
   disabledUntilEndOfTurn: boolean;
+  temporaryUntilEndOfTurn?: boolean;
 }
 
 export interface TurnFlags {
@@ -37,6 +40,18 @@ export interface TurnFlags {
   rendeGivenCount: number;
   rendeTargetsUsed: number[];
   fangquanSkippedPlay: boolean;
+  guanxingAllBottom: boolean;
+  noStrikeThisTurn: boolean;
+  zhixiLocked: boolean;
+  cardsUsedInPlayPhase: number;
+  unlimitedSuits: Suit[];
+  usedCardTypes: CardType[];
+  xiongluanTargetSeat?: number;
+  lockedByXiongluan: boolean;
+  blockedTargetSeats: number[];
+  qiangwuRank?: number;
+  meibuDistanceOneSeats: number[];
+  lirangSponsorSeat?: number;
   skipDrawPhase: boolean;
   skipPlayPhase: boolean;
   skipDiscardPhase: boolean;
@@ -60,6 +75,9 @@ export interface PlayerState {
   lastTurnEndHp: number;
   alive: boolean;
   flipped: boolean;
+  abolishedEquip?: boolean;
+  abolishedJudge?: boolean;
+  zhenguBySeat?: number;
   hand: Card[];
   equip: EquipAreaView;
   judgeArea: Card[];
@@ -105,6 +123,8 @@ export interface PendingResponsePayload {
   accepted?: boolean;
   optionId?: string;
   suit?: Suit;
+  topCardIds?: string[];
+  bottomCardIds?: string[];
 }
 
 export interface InternalPendingRequest {
@@ -126,6 +146,8 @@ export interface InternalPendingRequest {
   suits?: Suit[];
   judgeCard?: Card;
   judgeReason?: string;
+  arrangeCards?: Card[];
+  arrangeMeta?: ArrangeDeckMeta;
   waitDurationMs?: number;
   highlightSeat?: number;
   dyingSeat?: number;
@@ -151,6 +173,15 @@ export function createEmptyTurnFlags(): TurnFlags {
     rendeGivenCount: 0,
     rendeTargetsUsed: [],
     fangquanSkippedPlay: false,
+    guanxingAllBottom: false,
+    noStrikeThisTurn: false,
+    zhixiLocked: false,
+    cardsUsedInPlayPhase: 0,
+    unlimitedSuits: [],
+    usedCardTypes: [],
+    lockedByXiongluan: false,
+    blockedTargetSeats: [],
+    meibuDistanceOneSeats: [],
     skipDrawPhase: false,
     skipPlayPhase: false,
     skipDiscardPhase: false,

@@ -170,7 +170,7 @@ export const EXTRA_HERO_PROFILES: HeroProfile[] = [
     edition: 'limit',
     pack: '界限突破',
     maxHp: 3,
-    skillIds: ['std_guanxing', 'std_kongcheng'],
+    skillIds: ['jx_guanxing', 'std_kongcheng'],
     implemented: true,
   },
   {

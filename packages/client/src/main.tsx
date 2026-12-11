@@ -7,6 +7,8 @@ import './styles/table.css';
 import './styles/tableDock.css';
 import './styles/tableEffects.css';
 import './styles/tableRing.css';
+import './styles/heroCard.css';
+import './styles/guanxing.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

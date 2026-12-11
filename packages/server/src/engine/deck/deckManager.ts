@@ -78,14 +78,51 @@ export class DeckManager {
     return this.draw(count);
   }
 
+  drawFromBottomOne(onReshuffle?: () => void): Card | null {
+    if (!this.ensureDrawPile(onReshuffle)) return null;
+    return this.drawPile.shift() ?? null;
+  }
+
+  drawFromBottom(count: number, onReshuffle?: () => void): Card[] {
+    const drawn: Card[] = [];
+    for (let i = 0; i < count; i++) {
+      const card = this.drawFromBottomOne(onReshuffle);
+      if (!card) break;
+      drawn.push(card);
+    }
+    return drawn;
+  }
+
+  /**
+   * 从牌堆中随机检索并抽取一张满足条件的牌（如诸葛果【祈禳】获得随机锦囊牌）。
+   */
+  drawRandomMatching(pred: (c: Card) => boolean, onReshuffle?: () => void): Card | null {
+    if (!this.ensureDrawPile(onReshuffle)) return null;
+    const indices: number[] = [];
+    for (let i = 0; i < this.drawPile.length; i++) {
+      if (pred(this.drawPile[i])) indices.push(i);
+    }
+    if (indices.length === 0) return null;
+    const pickIdx = indices[Math.floor(this.rng() * indices.length)];
+    return this.drawPile.splice(pickIdx, 1)[0] ?? null;
+  }
+
+  /**
+   * 置于牌堆顶：cards[0] 为牌堆最顶端（下一张最先摸到/判定），依次向下。
+   */
   putToTop(cards: Card[]): void {
     for (let i = cards.length - 1; i >= 0; i--) {
       this.drawPile.push(cards[i]);
     }
   }
 
+  /**
+   * 置于牌堆底：按从浅到深顺序传入，cards[cards.length - 1] 位于最底端（自底摸牌如许攸最先摸到）。
+   */
   putToBottom(cards: Card[]): void {
-    this.drawPile.unshift(...cards);
+    for (const card of cards) {
+      this.drawPile.unshift(card);
+    }
   }
 
   putToResolving(cards: Card[]): void {

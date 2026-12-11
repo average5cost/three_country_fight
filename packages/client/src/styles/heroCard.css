@@ -1,0 +1,287 @@
+/* ===== 统一尺寸竖版武将卡（所有座位包括自己保持一致的 140x186 比例） ===== */
+.u-hero-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+
+.u-hero-card {
+  position: relative;
+  width: 140px;
+  height: 184px;
+  padding: 0;
+  border-radius: 10px;
+  border: 2px solid rgba(201, 164, 92, 0.45);
+  background: linear-gradient(165deg, #213430 0%, #121e1c 100%);
+  color: var(--text-main);
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.u-hero-card:hover {
+  border-color: var(--gold-bright);
+  transform: translateY(-2px);
+}
+
+.u-hero-card.current-turn {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 2px rgba(240, 211, 148, 0.45), 0 0 14px rgba(201, 164, 92, 0.35);
+}
+
+.u-hero-card.responding {
+  border-color: #ff8c42;
+  animation: respondingPulse 1.1s ease-in-out infinite;
+}
+
+.u-hero-card.targetable {
+  border-color: #ff6257;
+  box-shadow: 0 0 12px rgba(255, 98, 87, 0.55);
+}
+
+.u-hero-card.target-selected {
+  border-color: #ffb1aa;
+  box-shadow: 0 0 0 2px rgba(255, 177, 170, 0.85);
+}
+
+.u-hero-card.dead {
+  opacity: 0.48;
+  filter: grayscale(0.75);
+}
+
+.u-hero-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 2px;
+  background: rgba(10, 17, 16, 0.86);
+  border-right: 1px solid rgba(201, 164, 92, 0.28);
+}
+
+.u-faction-sq {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.u-vertical-name {
+  writing-mode: vertical-rl;
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  letter-spacing: 1px;
+  max-height: 64px;
+  overflow: hidden;
+}
+
+.u-hp-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.u-hp-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  border: 1px solid #d5eee3;
+}
+
+.u-hp-dot.ok { background: #36b384; }
+.u-hp-dot.low { background: #e0483e; }
+.u-hp-dot.empty { background: transparent; border-color: #556661; }
+
+.u-hp-num {
+  font-size: 10px;
+  font-weight: 700;
+  color: #7ee0b8;
+}
+
+.u-hand-badge {
+  width: 22px;
+  height: 20px;
+  border-radius: 4px;
+  background: #2d2415;
+  border: 1px solid var(--gold);
+  color: var(--gold-bright);
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.u-hero-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 6px 7px;
+  min-width: 0;
+}
+
+.u-body-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.u-edition-pill {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.u-role-seal {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 240, 200, 0.75);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.u-body-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+}
+
+.u-center-name {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  line-height: 1.15;
+}
+
+.u-center-sub {
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 94px;
+}
+
+.u-status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.u-mini-tag {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.u-mini-tag.mate { background: #21664d; }
+.u-mini-tag.resp { background: linear-gradient(90deg, #d94c26, #f08a24); }
+.u-mini-tag.tgt { background: #c4362d; }
+.u-mini-tag.flip { background: #5b3c7a; }
+.u-mini-tag.dead { background: #4a2422; color: #f5b7b1; }
+
+.u-body-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+/* 经典三国杀卡面标记横条（如 橘3 / 田2 / 粮2 / 缠怨 / 止息） */
+.u-mark-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px;
+  margin: 0 -7px;
+  background: linear-gradient(90deg, rgba(12, 16, 15, 0.92) 0%, rgba(16, 22, 20, 0.72) 100%);
+  border-top: 1px solid rgba(201, 164, 92, 0.42);
+  border-bottom: 1px solid rgba(201, 164, 92, 0.35);
+}
+
+.u-mark-token {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: var(--gold-bright);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  line-height: 1.25;
+}
+
+.u-mini-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+}
+
+.u-mini-chip {
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  line-height: 1.2;
+}
+
+.u-mini-chip.equip {
+  background: rgba(201, 164, 92, 0.18);
+  border: 1px solid rgba(201, 164, 92, 0.5);
+  color: var(--gold-bright);
+}
+
+.u-mini-chip.judge {
+  background: rgba(188, 128, 42, 0.3);
+  border: 1px solid #e0a538;
+  color: #ffe7a8;
+  font-weight: 700;
+}
+
+.u-mini-chip.judge.thunder {
+  background: rgba(114, 72, 168, 0.35);
+  border-color: #b492f0;
+  color: #ecdeff;
+}
+
+.u-seat-caption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.u-seat-ord {
+  color: var(--gold-bright);
+  font-weight: 700;
+}
+
+.u-seat-dist {
+  color: var(--text-muted);
+}

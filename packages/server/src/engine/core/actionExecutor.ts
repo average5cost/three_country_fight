@@ -12,6 +12,10 @@ function advanceIfCurrentDead(engine: GameEngine): void {
     !engine.getPlayer(engine.currentSeat)?.alive
   ) {
     advanceToNextTurn(engine);
+    return;
+  }
+  if (!engine.pendingRequest && engine.tuntianQueue.length > 0) {
+    engine.flushTuntianQueue();
   }
 }
 
@@ -54,8 +58,29 @@ function executeCardUse(
   engine.deck.putToResolving(cardUse.sourceCards);
 
   if (cardUse.asCardKey === 'strike') {
-    player.turnFlags.strikesUsed += 1;
+    const isFreeSuit =
+      cardUse.effectiveSuit !== 'none' &&
+      player.turnFlags.unlimitedSuits.includes(cardUse.effectiveSuit);
+    const isFreeQiangwu =
+      player.turnFlags.qiangwuRank !== undefined &&
+      cardUse.sourceCards.length === 1 &&
+      cardUse.sourceCards[0].rank > player.turnFlags.qiangwuRank;
+    const isFreeXiongluan =
+      resolvedTarget !== undefined && player.turnFlags.xiongluanTargetSeat === resolvedTarget;
+    if (!isFreeSuit && !isFreeQiangwu && !isFreeXiongluan) {
+      player.turnFlags.strikesUsed += 1;
+    }
     player.turnFlags.usedOrPlayedStrike = true;
+  }
+
+  player.turnFlags.cardsUsedInPlayPhase += 1;
+  const defType = engine.getCardDef(cardUse.asCardKey).type;
+  if (
+    defType === 'trick' &&
+    engine.getEnabledSkills(player).some((s) => s.meta.id === 'sly_zhixi')
+  ) {
+    player.turnFlags.zhixiLocked = true;
+    engine.addLog('skill', `${player.name}受锁定技【止息】影响，使用锦囊牌后本回合不能再使用牌！`);
   }
 
   const targetName =
@@ -90,8 +115,19 @@ function executeCardUse(
     (skill, next) => skill.hooks!.onCardUsed!(engine, player, cardUse, next),
     () => {
       handler.resolve(engine, player, cardUse, resolvedTarget, () => {
-        engine.deck.flushResolvingToDiscard(sourceIds);
-        advanceIfCurrentDead(engine);
+        runSkillHookChain(
+          engine,
+          player,
+          (skill, next) => skill.hooks!.onCardResolved!(engine, player, cardUse, next),
+          () => {
+            if (!player.turnFlags.usedCardTypes.includes(defType)) {
+              player.turnFlags.usedCardTypes.push(defType);
+            }
+            engine.deck.flushResolvingToDiscard(sourceIds);
+            advanceIfCurrentDead(engine);
+          },
+          { timingLabel: `使用【${cardUse.asCardName}】结算后`, match: (s) => Boolean(s.hooks?.onCardResolved) },
+        );
       });
     },
     {

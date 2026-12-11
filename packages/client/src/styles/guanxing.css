@@ -1,0 +1,158 @@
+/* ===== 诸葛亮【观星】拖拽排牌弹窗 ===== */
+.gx-modal {
+  max-width: 740px;
+  width: min(94vw, 740px);
+}
+
+.gx-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gx-header .panel-title {
+  margin: 0;
+}
+
+.gx-meta-pill {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(201, 164, 92, 0.16);
+  border: 1px solid rgba(201, 164, 92, 0.45);
+  color: var(--gold-bright);
+}
+
+.gx-sub {
+  margin: 8px 0 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.gx-judge-banner {
+  margin-bottom: 10px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: rgba(217, 132, 46, 0.18);
+  border: 1px solid rgba(242, 166, 73, 0.55);
+  color: #ffd59e;
+  font-size: 12px;
+}
+
+.gx-zones {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gx-zone {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(12, 22, 21, 0.85);
+  border: 1px dashed rgba(201, 164, 92, 0.35);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.gx-zone.drag-over {
+  border-color: var(--gold-bright);
+  border-style: solid;
+  background: rgba(34, 56, 51, 0.72);
+}
+
+.gx-zone-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.gx-zone-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.gx-zone-title.top { color: var(--gold-bright); }
+.gx-zone-title.bottom { color: #8ec5ff; }
+.gx-zone-hint { font-size: 11px; color: var(--text-muted); }
+
+.gx-cards-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+  min-height: 158px;
+  overflow-x: auto;
+  padding: 4px 2px;
+}
+
+.gx-empty-slot {
+  width: 100%;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 24px 10px;
+}
+
+.gx-slot {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: grab;
+  user-select: none;
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.gx-slot:active { cursor: grabbing; }
+.gx-slot.dragging { opacity: 0.45; transform: scale(0.96); }
+.gx-slot.insert-before { box-shadow: -4px 0 0 0 var(--gold-bright); }
+.gx-slot.insert-after { box-shadow: 4px 0 0 0 var(--gold-bright); }
+.gx-card-shell .sgs-card { cursor: grab; opacity: 1; }
+
+.gx-pos-badge {
+  font-size: 10px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text-muted);
+}
+
+.gx-pos-badge.first { background: rgba(201, 164, 92, 0.28); color: var(--gold-bright); font-weight: 700; }
+.gx-pos-badge.deepest { background: rgba(74, 158, 255, 0.25); color: #a7d2ff; font-weight: 700; }
+
+.gx-mini-ops { display: flex; gap: 3px; }
+.gx-op-btn {
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(201, 164, 92, 0.3);
+  background: #172724;
+  color: var(--text-main);
+  font-size: 11px;
+  cursor: pointer;
+}
+.gx-op-btn:hover:not(:disabled) { border-color: var(--gold-bright); background: #233b36; }
+.gx-op-btn:disabled { opacity: 0.35; cursor: default; }
+.gx-op-btn.move { color: var(--gold-bright); }
+
+.gx-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.gx-confirm-group { display: flex; align-items: center; gap: 10px; }
+.gx-bonus-tag {
+  font-size: 12px;
+  color: #7ee0b8;
+  background: rgba(54, 179, 132, 0.16);
+  border: 1px solid rgba(54, 179, 132, 0.45);
+  border-radius: 6px;
+  padding: 3px 8px;
+}

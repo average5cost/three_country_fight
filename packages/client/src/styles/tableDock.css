@@ -75,6 +75,75 @@
   align-items: stretch;
 }
 
+/* 对齐官方三国杀底栏：上方装备+确认条，下方宽手牌 + 紧贴武将左侧的竖排技能 + 等尺寸自己武将卡 */
+.self-top-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.self-top-controls .self-equip-strip {
+  flex: 1 1 auto;
+  padding: 5px 10px;
+}
+
+.self-ops-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-gold);
+}
+
+.bottom-console-classic {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 108px auto;
+  gap: 8px;
+  align-items: start;
+}
+
+.bottom-console-classic .hand-tray-wrap,
+.bottom-console-classic .self-skill-col {
+  height: 184px;
+}
+
+.self-skill-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-gold);
+}
+
+.skill-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.skill-btn-block {
+  width: 100%;
+  padding: 6px 6px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.self-skill-col .hand-ratio-badge {
+  text-align: center;
+  font-size: 11px;
+  padding: 3px 4px;
+}
+
 .bottom-left-col {
   min-width: 0;
   display: flex;

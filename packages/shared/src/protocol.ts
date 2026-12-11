@@ -53,6 +53,8 @@ export type ClientAction =
       accepted?: boolean;
       optionId?: string;
       suit?: Suit;
+      topCardIds?: string[];
+      bottomCardIds?: string[];
     };
 
 export type ClientMessage =

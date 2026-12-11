@@ -1,6 +1,7 @@
 import type { CardHandler } from '../types.js';
 import type { GameEngine } from '../../core/gameEngine.js';
 import type { PlayerState } from '../../core/types.js';
+import { resolveGuhuoQuestioning } from '../../skills/definitions/guhuoHelper.js';
 
 function resolveDodgeChain(
   engine: GameEngine,
@@ -17,10 +18,11 @@ function resolveDodgeChain(
   }
 
   const askManualDodge = () => {
-    const validHand = target.turnFlags.yijueNoPlay
+    const blocked = target.turnFlags.yijueNoPlay || target.turnFlags.lockedByXiongluan;
+    const validHand = blocked
       ? []
       : target.hand.filter((c) => c.key === 'dodge').map((c) => c.id);
-    const conversions = target.turnFlags.yijueNoPlay
+    const conversions = blocked
       ? []
       : engine.getUsableConversions(target, 'ask_dodge');
     if (validHand.length === 0 && conversions.length === 0) {
@@ -50,6 +52,26 @@ function resolveDodgeChain(
         if (payload.cancel) {
           onHit();
           return;
+        }
+        if (payload.skillId === 'feng_guhuo' && payload.handCardIds?.[0]) {
+          const hidden = target.hand.find((c) => c.id === payload.handCardIds![0]);
+          if (hidden) {
+            resolveGuhuoQuestioning(
+              engine,
+              target,
+              hidden,
+              'dodge',
+              '闪',
+              () => {
+                engine.deck.flushResolvingToDiscard([hidden.id]);
+                engine.runAfterDodgeHooks(target, () =>
+                  resolveDodgeChain(engine, attacker, target, remainingDodges - 1, ignoreArmor, onDodged, onHit),
+                );
+              },
+              () => askManualDodge(),
+            );
+            return;
+          }
         }
         const played = engine.consumeResponseCard(target, payload, 'dodge');
         if (!played) {
@@ -185,14 +207,27 @@ export const BASIC_CARD_HANDLERS: CardHandler[] = [
     key: 'strike',
     needsTarget: true,
     canUse(engine, actor, cardUse) {
-      if (!engine.canUseAnotherStrike(actor)) return false;
+      if (!engine.canUseAnotherStrike(actor, cardUse)) return false;
       return this.getValidTargets(engine, actor, cardUse).length > 0;
     },
     getValidTargets(engine, actor, cardUse) {
+      const normalLeft = actor.turnFlags.strikesUsed < engine.getStrikeLimit(actor);
+      const isFreeSuit =
+        Boolean(cardUse && cardUse.effectiveSuit !== 'none' && actor.turnFlags.unlimitedSuits.includes(cardUse.effectiveSuit));
+      const isFreeQiangwu = Boolean(
+        cardUse &&
+          actor.turnFlags.qiangwuRank !== undefined &&
+          cardUse.sourceCards.length === 1 &&
+          cardUse.sourceCards[0].rank > actor.turnFlags.qiangwuRank,
+      );
       return engine.getOtherAliveSeats(actor.seatIndex).filter((seat) => {
+        if (actor.turnFlags.blockedTargetSeats.includes(seat)) return false;
+        if (!normalLeft && !isFreeSuit && !isFreeQiangwu && actor.turnFlags.xiongluanTargetSeat !== seat) {
+          return false;
+        }
         const target = engine.getPlayer(seat);
-        if (!engine.canTargetWithCard(target, 'strike')) return false;
-        if (cardUse && engine.ignoresStrikeDistance(actor, cardUse)) return true;
+        if (!engine.canTargetWithCard(target, 'strike', cardUse)) return false;
+        if (cardUse && engine.ignoresStrikeDistance(actor, cardUse, seat)) return true;
         return engine.getDistance(actor.seatIndex, seat) <= engine.getAttackRange(actor);
       });
     },

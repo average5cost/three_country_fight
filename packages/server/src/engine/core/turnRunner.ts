@@ -1,7 +1,7 @@
 import { createEmptyTurnFlags } from './types.js';
 import type { GameEngine } from './gameEngine.js';
 import { resolveJudgeAreaPhase } from './delayJudgeResolver.js';
-import { runSkillHookChain } from './hookRunner.js';
+import { runClockwiseSkillChain, runSkillHookChain } from './hookRunner.js';
 
 /**
  * 六阶段回合状态机（TurnRunner）：
@@ -15,19 +15,31 @@ export function startTurn(engine: GameEngine, seatIndex: number): void {
     return;
   }
 
-  // 翻面机制（如曹丕【放逐】）：背面朝上时翻回正面并跳过本回合
+  // 翻面机制（如曹丕【放逐】/界曹仁【据守】）：背面朝上时翻回正面，触发【解围】等翻回正面钩子后跳过本回合
   if (player.flipped) {
     player.flipped = false;
     engine.currentSeat = seatIndex;
     engine.addLog('system', `${player.name}将武将牌翻回正面，跳过本回合！`);
-    advanceToNextTurn(engine);
+    runSkillHookChain(
+      engine,
+      player,
+      (skill, next) => skill.hooks!.onFlipFaceUp!(engine, player, next),
+      () => advanceToNextTurn(engine),
+      { timingLabel: '翻回正面时', match: (s) => Boolean(s.hooks?.onFlipFaceUp) },
+    );
     return;
   }
 
   engine.currentSeat = seatIndex;
   engine.turnNumber += 1;
+  engine.guhuoUsedThisTurn = false;
+  engine.shenxianUsedThisTurn = false;
   engine.clearTableCards();
   engine.clearActionArrow();
+  for (const p of engine.players) {
+    p.turnFlags.lockedByXiongluan = false;
+    p.turnFlags.meibuDistanceOneSeats = [];
+  }
   player.turnFlags = createEmptyTurnFlags();
   engine.phase = 'prepare';
   engine.addLog('system', `——— 第 ${engine.turnNumber} 回合：${player.name} ———`);
@@ -66,28 +78,45 @@ function runDrawPhase(engine: GameEngine): void {
   }
   engine.phase = 'draw';
   const drawCtx = { count: 2 };
+  if ((player.marks['ju'] ?? 0) > 0) {
+    drawCtx.count += 1;
+    engine.addLog('skill', `${player.name}拥有「橘」标记，触发【怀橘】摸牌阶段额外 +1 牌！`);
+  }
   const modeDrawMod = engine.mode.getDrawCountModifier?.(player.seatIndex, engine.turnNumber);
   if (modeDrawMod) {
     drawCtx.count = Math.max(0, drawCtx.count + modeDrawMod.delta);
     if (modeDrawMod.log) engine.addLog('system', modeDrawMod.log);
   }
 
-  runSkillHookChain(
+  runClockwiseSkillChain(
     engine,
-    player,
-    (skill, next) => skill.hooks!.onDrawPhase!(engine, player, drawCtx, next),
-    () => {
-      if (engine.phase === 'game_over' || !player.alive) {
-        advanceToNextTurn(engine);
+    player.seatIndex,
+    (owner, skill, next) => {
+      if (!skill.hooks?.onGlobalDrawPhaseStart || !owner.alive) {
+        next();
         return;
       }
-      if (drawCtx.count > 0) {
-        const drawn = engine.drawCards(player.seatIndex, drawCtx.count);
-        engine.addLog('info', `${player.name}摸了 ${drawn.length} 张牌。`);
-      }
-      enterPlayOrSkip(engine);
+      skill.hooks.onGlobalDrawPhaseStart(engine, owner, player, drawCtx, next);
     },
-    { timingLabel: '摸牌阶段', match: (s) => Boolean(s.hooks?.onDrawPhase) },
+    () => {
+      runSkillHookChain(
+        engine,
+        player,
+        (skill, next) => skill.hooks!.onDrawPhase!(engine, player, drawCtx, next),
+        () => {
+          if (engine.phase === 'game_over' || !player.alive) {
+            advanceToNextTurn(engine);
+            return;
+          }
+          if (drawCtx.count > 0) {
+            const drawn = engine.drawCards(player.seatIndex, drawCtx.count);
+            engine.addLog('info', `${player.name}摸了 ${drawn.length} 张牌。`);
+          }
+          enterPlayOrSkip(engine);
+        },
+        { timingLabel: '摸牌阶段', match: (s) => Boolean(s.hooks?.onDrawPhase) },
+      );
+    },
   );
 }
 
@@ -104,6 +133,27 @@ function enterPlayOrSkip(engine: GameEngine): void {
     return;
   }
   engine.phase = 'play';
+  runSkillHookChain(
+    engine,
+    player,
+    (skill, next) => skill.hooks!.onPlayPhaseStart!(engine, player, next),
+    () => {
+      if (engine.phase !== 'play' || !player.alive) return;
+      runClockwiseSkillChain(
+        engine,
+        player.seatIndex,
+        (owner, skill, next) => {
+          if (!skill.hooks?.onGlobalPlayPhaseStart || !owner.alive) {
+            next();
+            return;
+          }
+          skill.hooks.onGlobalPlayPhaseStart(engine, owner, player, next);
+        },
+        () => {},
+      );
+    },
+    { timingLabel: '出牌阶段开始时', match: (s) => Boolean(s.hooks?.onPlayPhaseStart) },
+  );
 }
 
 export function runDiscardPhase(engine: GameEngine): void {
@@ -138,7 +188,9 @@ function finishDiscardPhase(engine: GameEngine): void {
   }
 
   const limit = engine.getHandLimit(player);
-  const excess = player.hand.length - limit;
+  const hasYuhua = engine.getEnabledSkills(player).some((s) => s.meta.id === 'sp_yuhua');
+  const countableHand = hasYuhua ? player.hand.filter((c) => c.type === 'basic') : player.hand;
+  const excess = countableHand.length - limit;
   if (excess <= 0) {
     runEndPhase(engine);
     return;
@@ -147,20 +199,33 @@ function finishDiscardPhase(engine: GameEngine): void {
   engine.setPending({
     type: 'discard_cards',
     targetSeat: player.seatIndex,
-    prompt: `弃牌阶段：手牌上限为 ${limit}，请弃置 ${excess} 张手牌`,
+    prompt: hasYuhua
+      ? `弃牌阶段（羽化：锦囊与装备不计入手牌数）：需弃置 ${excess} 张基本牌`
+      : `弃牌阶段：手牌上限为 ${limit}，请弃置 ${excess} 张手牌`,
     canCancel: false,
     minCount: excess,
     maxCount: excess,
-    validHandCardIds: player.hand.map((c) => c.id),
+    validHandCardIds: countableHand.map((c) => c.id),
     resolve: (payload) => {
       const ids =
         payload.handCardIds && payload.handCardIds.length === excess
           ? payload.handCardIds
-          : player.hand.slice(0, excess).map((c) => c.id);
+          : countableHand.slice(0, excess).map((c) => c.id);
       const removed = engine.removeHandCards(player.seatIndex, ids);
-      engine.deck.discard(removed);
+      engine.discardCardsWithNotify(player.seatIndex, removed);
       engine.addLog('info', `${player.name}弃置了 ${removed.length} 张手牌。`);
-      runEndPhase(engine);
+      runClockwiseSkillChain(
+        engine,
+        player.seatIndex,
+        (owner, skill, next) => {
+          if (!skill.hooks?.onGlobalDiscardEnd || !owner.alive) {
+            next();
+            return;
+          }
+          skill.hooks.onGlobalDiscardEnd(engine, owner, player, removed, next);
+        },
+        () => runEndPhase(engine),
+      );
     },
   });
 }
@@ -180,13 +245,28 @@ function runEndPhase(engine: GameEngine): void {
     (skill, next) => skill.hooks!.onEndPhase!(engine, player, next),
     () => {
       if (engine.phase === 'game_over') return;
-      player.lastTurnEndHp = player.hp;
-      for (const p of engine.players) {
-        for (const rs of p.activeSkills) {
-          rs.disabledUntilEndOfTurn = false;
-        }
-      }
-      advanceToNextTurn(engine);
+      runClockwiseSkillChain(
+        engine,
+        player.seatIndex,
+        (owner, skill, next) => {
+          if (!skill.hooks?.onGlobalEndPhase || !owner.alive) {
+            next();
+            return;
+          }
+          skill.hooks.onGlobalEndPhase(engine, owner, player, next);
+        },
+        () => {
+          if (engine.phase === 'game_over') return;
+          player.lastTurnEndHp = player.hp;
+          for (const p of engine.players) {
+            p.activeSkills = p.activeSkills.filter((rs) => !rs.temporaryUntilEndOfTurn);
+            for (const rs of p.activeSkills) {
+              rs.disabledUntilEndOfTurn = false;
+            }
+          }
+          advanceToNextTurn(engine);
+        },
+      );
     },
     { timingLabel: '结束阶段', match: (s) => Boolean(s.hooks?.onEndPhase) },
   );
@@ -194,6 +274,10 @@ function runEndPhase(engine: GameEngine): void {
 
 export function advanceToNextTurn(engine: GameEngine): void {
   if (engine.phase === 'game_over') return;
+  if (!engine.pendingRequest && engine.tuntianQueue.length > 0) {
+    engine.flushTuntianQueue(() => advanceToNextTurn(engine));
+    return;
+  }
   while (engine.extraTurnQueue.length > 0) {
     const extraSeat = engine.extraTurnQueue.shift()!;
     if (engine.getPlayer(extraSeat)?.alive) {

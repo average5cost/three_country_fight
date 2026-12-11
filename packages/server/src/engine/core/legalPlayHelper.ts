@@ -27,7 +27,10 @@ function buildPreviewCardUse(engine: GameEngine, player: PlayerState, card: Card
  * 计算出牌阶段当前玩家的全部合法操作（出牌、目标、主动技、转化技），确保规则完全在后端裁定。
  */
 export function computeLegalPlayView(engine: GameEngine, player: PlayerState): LegalPlayView {
-  if (player.turnFlags.yijueNoPlay) {
+  const hasZhixi = engine.getEnabledSkills(player).some((s) => s.meta.id === 'sly_zhixi');
+  const zhixiBlocked =
+    player.turnFlags.zhixiLocked || (hasZhixi && player.turnFlags.cardsUsedInPlayPhase >= player.hp);
+  if (player.turnFlags.yijueNoPlay || player.turnFlags.lockedByXiongluan || zhixiBlocked) {
     return {
       playableHandCardIds: [],
       cardValidTargets: {},

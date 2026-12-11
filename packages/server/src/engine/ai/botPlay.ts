@@ -156,7 +156,13 @@ export function decideBotPlay(
     };
   }
 
-  for (const sid of ['jx_yijue', 'jx_gongxin', 'jx_chuli', 'jx_guose', 'std_lijian'] as const) {
+  for (const sid of ['yin_chenglue', 'sp_qiangwu'] as const) {
+    if (legal.usableActiveSkills.some((s) => s.skillId === sid)) {
+      return { type: 'USE_ACTIVE_SKILL', skillId: sid, handCardIds: [], equipSlots: [] };
+    }
+  }
+
+  for (const sid of ['jx_yijue', 'jx_gongxin', 'jx_chuli', 'jx_guose', 'std_lijian', 'jx_tiaoxin', 'shan_jixi'] as const) {
     const sk = legal.usableActiveSkills.find((s) => s.skillId === sid);
     if (!sk) continue;
     const tSeat = pickHostileTarget(engine, seatIndex, sk.validTargetSeats);
@@ -174,6 +180,39 @@ export function decideBotPlay(
         handCardIds: cards,
         equipSlots: [],
         targetSeat: tSeat,
+      };
+    }
+  }
+
+  const xiongluan = legal.usableActiveSkills.find((s) => s.skillId === 'lei_xiongluan');
+  if (xiongluan && hand.filter((c) => c.key === 'strike' || c.key === 'duel').length >= 2) {
+    const tSeat = pickHostileTarget(engine, seatIndex, xiongluan.validTargetSeats);
+    if (tSeat !== undefined) {
+      return { type: 'USE_ACTIVE_SKILL', skillId: 'lei_xiongluan', handCardIds: [], equipSlots: [], targetSeat: tSeat };
+    }
+  }
+
+  const luanwu = legal.usableActiveSkills.find((s) => s.skillId === 'lin_luanwu');
+  if (luanwu && engine.turnNumber >= 2) {
+    return { type: 'USE_ACTIVE_SKILL', skillId: 'lin_luanwu', handCardIds: [], equipSlots: [] };
+  }
+
+  const guhuo = legal.usableActiveSkills.find((s) => s.skillId === 'feng_guhuo');
+  if (guhuo && hand.length > 0) {
+    const card = sortHandByLowestValue(hand)[0];
+    return { type: 'USE_ACTIVE_SKILL', skillId: 'feng_guhuo', handCardIds: [card.id], equipSlots: [] };
+  }
+
+  const zhijian = legal.usableActiveSkills.find((s) => s.skillId === 'shan_zhijian');
+  if (zhijian && zhijian.validHandCardIds.length > 0) {
+    const ally = zhijian.validTargetSeats.find((s) => engine.mode.areAllies(player, engine.getPlayer(s)));
+    if (ally !== undefined) {
+      return {
+        type: 'USE_ACTIVE_SKILL',
+        skillId: 'shan_zhijian',
+        handCardIds: [zhijian.validHandCardIds[0]],
+        equipSlots: [],
+        targetSeat: ally,
       };
     }
   }

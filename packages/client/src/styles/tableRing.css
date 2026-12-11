@@ -1,5 +1,5 @@
-/* ===== 环形牌桌布局：2人(上下) / 4人(上下左右) / 5人(上2+中2+下自己) ===== */
-.ring-layout {
+/* ===== 统一尺寸经典拱形牌桌：所有座位均为 140x184 同尺寸竖版武将卡 ===== */
+.arch-table {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -8,63 +8,43 @@
   min-height: 0;
 }
 
-.ring-top-single {
+.arch-top-row {
   display: flex;
   justify-content: center;
-}
-
-.ring-top-single .seat-panel {
-  width: min(440px, 100%);
-  max-width: 440px;
-}
-
-.ring-top-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(260px, 380px));
-  justify-content: center;
+  align-items: flex-end;
   gap: 14px;
+  flex-wrap: nowrap;
 }
 
-.ring-middle-flank {
+.arch-gap-wide {
+  gap: 36px;
+}
+
+.arch-top-5 {
+  gap: 12px;
+}
+
+.arch-mid-row {
   display: grid;
-  grid-template-columns: minmax(235px, 280px) minmax(0, 1fr) minmax(235px, 280px);
-  align-items: stretch;
-  gap: 10px;
-}
-
-.ring-side-seat {
-  display: flex;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
+  gap: 14px;
+  min-height: 196px;
 }
 
-.ring-side-seat .seat-panel,
-.ring-top-pair .seat-panel {
-  width: 100%;
-  max-width: none;
-  padding: 8px 10px;
-}
-
-.ring-side-seat .equip-row,
-.ring-side-seat .judge-row,
-.ring-side-seat .skill-tags,
-.ring-top-pair .equip-row,
-.ring-top-pair .judge-row,
-.ring-top-pair .skill-tags {
-  margin-top: 4px;
-  gap: 4px;
-}
-
-.ring-center-slot,
-.ring-center-only {
+.arch-center-slot,
+.arch-center-wrap {
   display: flex;
   flex-direction: column;
   justify-content: center;
   min-width: 0;
+  height: 100%;
 }
 
-.ring-center-slot .resolving-stage {
+.arch-center-slot .resolving-stage,
+.arch-center-wrap .resolving-stage {
+  min-height: 184px;
   height: 100%;
-  min-height: 158px;
 }
 
 .mulligan-box {
@@ -78,43 +58,4 @@
 .mulligan-tip {
   font-size: 13px;
   color: var(--text-muted);
-}
-
-/* 8人军八环形桌：上 3 + 左 2 + 中舞台 + 右 2 */
-.ring-top-triple {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(220px, 340px));
-  justify-content: center;
-  gap: 8px;
-}
-
-.ring-8p-middle {
-  grid-template-columns: minmax(220px, 275px) minmax(0, 1fr) minmax(220px, 275px);
-}
-
-.ring-side-stack {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 10px;
-}
-
-.ring-side-stack .seat-panel {
-  flex: 0 0 auto;
-}
-
-.seat-panel.compact-seat {
-  padding: 6px 9px;
-  max-width: none;
-}
-
-.seat-panel.compact-seat .seat-hero-name {
-  font-size: 16px;
-}
-
-.seat-panel.compact-seat .equip-row,
-.seat-panel.compact-seat .judge-row,
-.seat-panel.compact-seat .skill-tags {
-  margin-top: 3px;
-  gap: 4px;
 }

@@ -8,10 +8,11 @@ export const DELAY_TRICK_HANDLERS: CardHandler[] = [
     canUse(engine, actor) {
       return this.getValidTargets(engine, actor).length > 0;
     },
-    getValidTargets(engine, actor) {
+    getValidTargets(engine, actor, cardUse) {
       return engine.getOtherAliveSeats(actor.seatIndex).filter((seat) => {
+        if (actor.turnFlags.blockedTargetSeats.includes(seat)) return false;
         const target = engine.getPlayer(seat);
-        if (!engine.canTargetWithCard(target, 'lebusishu')) return false;
+        if (!engine.canTargetWithCard(target, 'lebusishu', cardUse)) return false;
         return !target.judgeArea.some((c) => c.key === 'lebusishu');
       });
     },
@@ -32,11 +33,12 @@ export const DELAY_TRICK_HANDLERS: CardHandler[] = [
     canUse(engine, actor) {
       return this.getValidTargets(engine, actor).length > 0;
     },
-    getValidTargets(engine, actor) {
-      const ignoreDist = engine.ignoresTrickDistance(actor);
+    getValidTargets(engine, actor, cardUse) {
       return engine.getOtherAliveSeats(actor.seatIndex).filter((seat) => {
+        if (actor.turnFlags.blockedTargetSeats.includes(seat)) return false;
         const target = engine.getPlayer(seat);
-        if (!engine.canTargetWithCard(target, 'bingliang')) return false;
+        if (!engine.canTargetWithCard(target, 'bingliang', cardUse)) return false;
+        const ignoreDist = engine.ignoresTrickDistance(actor, cardUse, seat);
         if (!ignoreDist && engine.getDistance(actor.seatIndex, seat) > 1) return false;
         return !target.judgeArea.some((c) => c.key === 'bingliang');
       });
@@ -56,7 +58,7 @@ export const DELAY_TRICK_HANDLERS: CardHandler[] = [
     key: 'shandian',
     needsTarget: false,
     canUse(_engine, actor) {
-      return !actor.judgeArea.some((c) => c.key === 'shandian');
+      return !actor.abolishedJudge && !actor.judgeArea.some((c) => c.key === 'shandian');
     },
     getValidTargets() {
       return [];

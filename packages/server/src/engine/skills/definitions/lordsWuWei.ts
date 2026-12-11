@@ -222,20 +222,39 @@ export const LORDS_WU_WEI_SKILLS: SkillDefinition[] = [
       id: 'lin_songwei',
       name: '颂威',
       category: 'lord',
-      desc: '主公技，其他魏势力角色的黑色判定牌生效后，其令你摸一张牌。',
+      desc: '主公技，其他魏势力角色的黑色判定牌生效后，该角色可以选择是否令你摸一张牌。',
     },
     hooks: {
       onGlobalJudgeResolved(engine, owner, judgedPlayer, result, next) {
         if (
-          owner.alive &&
-          owner.seatIndex !== judgedPlayer.seatIndex &&
-          (judgedPlayer.factionOverride ?? judgedPlayer.hero.faction) === 'wei' &&
-          result.color === 'black'
+          !owner.alive ||
+          !judgedPlayer.alive ||
+          owner.seatIndex === judgedPlayer.seatIndex ||
+          (judgedPlayer.factionOverride ?? judgedPlayer.hero.faction) !== 'wei' ||
+          result.color !== 'black'
         ) {
-          engine.drawCards(owner.seatIndex, 1);
-          engine.addLog('skill', `${judgedPlayer.name}黑色判定触发主公技【颂威】，${owner.name}摸了 1 张牌！`);
+          next();
+          return;
         }
-        next();
+        engine.requestConfirmSkill(
+          judgedPlayer.seatIndex,
+          'lin_songwei',
+          '颂威',
+          `你的黑色判定牌已生效！是否响应主公 ${owner.name} 的主公技【颂威】，令 ${owner.name} 摸 1 张牌？`,
+          (accepted) => {
+            if (accepted && owner.alive) {
+              engine.recordActionArrow(judgedPlayer.seatIndex, [owner.seatIndex], '颂威', 'skill');
+              engine.drawCards(owner.seatIndex, 1);
+              engine.addLog(
+                'skill',
+                `${judgedPlayer.name}响应主公技【颂威】，令主公${owner.name}摸了 1 张牌！`,
+              );
+            } else {
+              engine.addLog('info', `${judgedPlayer.name}选择不响应${owner.name}的主公技【颂威】。`);
+            }
+            next();
+          },
+        );
       },
     },
   },

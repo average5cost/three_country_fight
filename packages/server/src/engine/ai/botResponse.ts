@@ -103,6 +103,21 @@ export function decideBotResponse(
       const hasOffense = player.hand.some((c) => c.key === 'strike' || c.key === 'duel');
       return { ...base, accepted: hasOffense && player.hp >= 2 };
     }
+    if (pending.skillId === 'sp_meibu') {
+      const actor = engine.getPlayer(engine.currentSeat);
+      return { ...base, accepted: !engine.mode.areAllies(player, actor) && player.hand.length >= 2 };
+    }
+    if (pending.skillId === 'sp_shuliang' || pending.skillId === 'sp_lirang') {
+      const actor = engine.getPlayer(engine.currentSeat);
+      return { ...base, accepted: engine.mode.areAllies(player, actor) };
+    }
+    if (pending.skillId === 'jx_jushou') {
+      return { ...base, accepted: player.hand.length <= 2 };
+    }
+    if (pending.skillId === 'lin_songwei') {
+      const lord = engine.players.find((p) => p.alive && p.role === 'lord');
+      return { ...base, accepted: Boolean(lord && engine.mode.areAllies(player, lord)) };
+    }
     return { ...base, accepted: true };
   }
 
@@ -128,6 +143,27 @@ export function decideBotResponse(
     if (pending.skillId === 'lin_benghuai') {
       return { ...base, optionId: player.hp < player.maxHp ? 'lose_max' : 'lose_hp' };
     }
+    if (pending.skillId === 'feng_guhuo_question') {
+      const actor = engine.getPlayer(engine.currentSeat);
+      const isEnemy = !engine.mode.areAllies(player, actor);
+      const dare = isEnemy && (player.hp >= 2 || player.hand.length >= 2) && engine.random() < 0.4;
+      return { ...base, optionId: dare ? 'question' : 'pass' };
+    }
+    if (pending.skillId === 'yuji_penalty') {
+      return { ...base, optionId: player.hand.length >= 1 ? 'discard' : 'lose_hp' };
+    }
+    if (pending.skillId === 'lei_zhengu') {
+      const enemyOpt = (pending.options ?? []).find((o) => {
+        if (o.id === 'skip') return false;
+        const t = engine.getPlayer(Number(o.id));
+        return !engine.mode.areAllies(player, t) && t.hand.length > player.hand.length;
+      });
+      return { ...base, optionId: enemyOpt?.id ?? 'skip' };
+    }
+    if (pending.skillId === 'yin_yili') {
+      const first = (pending.options ?? []).find((o) => o.id.startsWith('ju_'));
+      return { ...base, optionId: first?.id ?? 'skip' };
+    }
     return { ...base, optionId: pending.options?.[0]?.id };
   }
 
@@ -138,6 +174,39 @@ export function decideBotResponse(
 
   if (pending.type === 'modify_judge') {
     return { ...base, cancel: true };
+  }
+
+  if (pending.type === 'arrange_deck') {
+    const remaining = [...(pending.arrangeCards ?? [])];
+    const topIds: string[] = [];
+    const pickMatching = (pred: (c: Card) => boolean) => {
+      const candidates = remaining.filter(pred).sort((a, b) => cardKeepScore(a) - cardKeepScore(b));
+      if (candidates.length === 0) return;
+      const chosen = candidates[0];
+      topIds.push(chosen.id);
+      const idx = remaining.findIndex((c) => c.id === chosen.id);
+      if (idx !== -1) remaining.splice(idx, 1);
+    };
+
+    // 准备阶段优先为自己判定区的延时锦囊安排免判牌（按后进先出 LIFO 顺序）
+    if (pending.arrangeMeta?.phase === 'prepare') {
+      for (let i = player.judgeArea.length - 1; i >= 0; i--) {
+        const j = player.judgeArea[i];
+        const key =
+          j.subType === 'trick_delay' ? j.key : j.suit === 'diamond' ? 'lebusishu' : 'bingliang';
+        if (key === 'lebusishu') pickMatching((c) => c.suit === 'heart');
+        else if (key === 'bingliang') pickMatching((c) => c.suit === 'club');
+        else if (key === 'shandian') pickMatching((c) => !(c.suit === 'spade' && c.rank >= 2 && c.rank <= 9));
+      }
+      // 再挑选至多 2 张高价值牌留作摸牌阶段摸取
+      remaining.sort((a, b) => cardKeepScore(b) - cardKeepScore(a));
+      while (remaining.length > 0 && topIds.length < player.judgeArea.length + 2) {
+        if (cardKeepScore(remaining[0]) < 55) break;
+        topIds.push(remaining.shift()!.id);
+      }
+    }
+    const bottomIds = remaining.map((c) => c.id);
+    return { ...base, topCardIds: topIds, bottomCardIds: bottomIds };
   }
 
   // discard_cards（严格从 validHandCardIds 中选取，兼容界铁骑/享乐等限定条件弃牌）

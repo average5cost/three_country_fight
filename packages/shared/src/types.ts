@@ -71,8 +71,11 @@ export type HeroEdition =
   | 'huo'
   | 'lin'
   | 'shan'
+  | 'yin'
+  | 'lei'
   | 'god'
-  | 'yj2011';
+  | 'yj2011'
+  | 'sp';
 
 export type SkillCategory = 'normal' | 'compulsory' | 'lord' | 'limited' | 'awakening';
 
@@ -162,6 +165,7 @@ export interface PlayerView {
   judgeArea: Card[];
   activeSkills: RuntimeSkillView[];
   marks: Record<string, number>;
+  publicZones: Record<string, Card[]>;
   strikesUsed: number;
   strikeLimit: number;
   handLimit: number;
@@ -225,7 +229,15 @@ export type PendingRequestType =
   | 'choose_suit'
   | 'choose_option'
   | 'pindian_choose'
-  | 'modify_judge';
+  | 'modify_judge'
+  | 'arrange_deck';
+
+export interface ArrangeDeckMeta {
+  aliveCount: number;
+  phase: 'prepare' | 'end';
+  judgeHints: string[];
+  canRepeatOnAllBottom?: boolean;
+}
 
 export interface TargetZoneCardOption {
   zone: 'hand' | EquipSlot | 'judge';
@@ -254,6 +266,8 @@ export interface PendingRequestView {
   suits?: Suit[];
   judgeCard?: Card;
   judgeReason?: string;
+  arrangeCards?: Card[];
+  arrangeMeta?: ArrangeDeckMeta;
   waitDurationMs?: number;
   respondingSeat?: number;
 }

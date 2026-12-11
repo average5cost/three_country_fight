@@ -6,6 +6,7 @@ interface CardViewProps {
   playable?: boolean;
   selected?: boolean;
   compact?: boolean;
+  asDiv?: boolean;
   onClick?: () => void;
 }
 
@@ -20,6 +21,7 @@ export const CardView: React.FC<CardViewProps> = ({
   playable = false,
   selected = false,
   compact = false,
+  asDiv = false,
   onClick,
 }) => {
   const isRed = card.color === 'red';
@@ -31,15 +33,9 @@ export const CardView: React.FC<CardViewProps> = ({
   ]
     .filter(Boolean)
     .join(' ');
-
-  return (
-    <button
-      type="button"
-      className={cls}
-      onClick={onClick}
-      disabled={!onClick}
-      title={`${card.name}（${SUIT_SYMBOL[card.suit]}${formatRank(card.rank)}）：${card.desc}`}
-    >
+  const title = `${card.name}（${SUIT_SYMBOL[card.suit]}${formatRank(card.rank)}）：${card.desc}`;
+  const inner = (
+    <>
       <div className="sgs-card-top" style={{ color: isRed ? 'var(--red)' : 'var(--ink)' }}>
         <span className="sgs-card-suit">{SUIT_SYMBOL[card.suit]}</span>
         <span className="sgs-card-rank">{formatRank(card.rank)}</span>
@@ -49,6 +45,20 @@ export const CardView: React.FC<CardViewProps> = ({
       <div className="sgs-card-type">
         {card.subType === 'trick_delay' ? '延时锦囊' : TYPE_LABEL[card.type]}
       </div>
+    </>
+  );
+
+  if (asDiv) {
+    return (
+      <div className={cls} title={title}>
+        {inner}
+      </div>
+    );
+  }
+
+  return (
+    <button type="button" className={cls} onClick={onClick} disabled={!onClick} title={title}>
+      {inner}
     </button>
   );
 };

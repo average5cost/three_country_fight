@@ -9,12 +9,13 @@ import {
 import { ActionArrowOverlay } from '../components/ActionArrowOverlay.js';
 import { BattleLogDrawer } from '../components/BattleLogDrawer.js';
 import { HeroDetailModal } from '../components/HeroDetailModal.js';
+import { HeroSeatCard } from '../components/HeroSeatCard.js';
 import { PendingModal } from '../components/PendingModal.js';
 import { ResolvingStage } from '../components/ResolvingStage.js';
 import { SelfEquipBar } from '../components/SelfEquipBar.js';
 import { SelfHandDock } from '../components/SelfHandDock.js';
-import { SelfHeroCard } from '../components/SelfHeroCard.js';
-import { SelfSkillBar } from '../components/SelfSkillBar.js';
+import { SelfOpsBar } from '../components/SelfOpsBar.js';
+import { SelfSkillColumn } from '../components/SelfSkillColumn.js';
 import { TableRing } from '../components/TableRing.js';
 import { useGameInteraction } from '../hooks/useGameInteraction.js';
 
@@ -173,52 +174,60 @@ export const GamePage: React.FC<GamePageProps> = ({
 
       {self && (
         <div className="bottom-dock-wrapper">
-          {/* 上方：武器、防具、+1/-1马与判定区 */}
-          <SelfEquipBar
-            player={self}
-            selectableEquipSlots={ui.selectableEquipSlots}
-            selectedEquipSlots={ui.selectedEquipSlots}
-            onToggleEquip={ui.toggleEquipSlot}
-          />
-
-          {/* 下方 3:1 分栏：左 3/4（上技能栏 + 下可滚动手牌区），右 1/4 等高武将卡 */}
-          <div className="bottom-console-grid">
-            <div className="bottom-left-col">
-              <SelfSkillBar
-                self={self}
-                legal={ui.legal}
-                pending={game.pending}
-                isBarPending={ui.isBarPending}
-                activeSkill={ui.activeSkill}
-                activeConvert={ui.activeConvert}
-                pickingTargetCardName={pickingCardName}
-                selectedTargetSeat={ui.selectedTargetSeat}
-                selectedHandIds={ui.selectedHandIds}
-                selectedEquipSlots={ui.selectedEquipSlots}
-                onToggleActiveSkill={ui.selectActiveSkill}
-                onToggleConvertSkill={ui.selectConvertSkill}
-                onConfirmSkill={handleConfirmSkill}
-                onConfirmPending={handleConfirmPending}
-                onCancelPending={() =>
-                  game.pending &&
-                  onAction({ type: 'RESPOND', requestId: game.pending.id, cancel: true })
-                }
-                onCancelSelection={ui.resetSelection}
-                onEndPlayPhase={() => onAction({ type: 'END_PLAY_PHASE' })}
-              />
-              <SelfHandDock
-                cards={self.hand}
-                selectableHandIds={ui.selectableHandIds}
-                selectedHandIds={ui.selectedHandIds}
-                onCardClick={ui.toggleHandCard}
-              />
-            </div>
-
-            <SelfHeroCard
+          {/* 上方：武器/防具/马匹/判定区 + 确认/结束出牌操作条 */}
+          <div className="self-top-controls">
+            <SelfEquipBar
               player={self}
+              selectableEquipSlots={ui.selectableEquipSlots}
+              selectedEquipSlots={ui.selectedEquipSlots}
+              onToggleEquip={ui.toggleEquipSlot}
+            />
+            <SelfOpsBar
+              self={self}
+              legal={ui.legal}
+              pending={game.pending}
+              isBarPending={ui.isBarPending}
+              activeSkill={ui.activeSkill}
+              activeConvert={ui.activeConvert}
+              pickingTargetCardName={pickingCardName}
+              selectedTargetSeat={ui.selectedTargetSeat}
+              selectedHandIds={ui.selectedHandIds}
+              selectedEquipSlots={ui.selectedEquipSlots}
+              onConfirmSkill={handleConfirmSkill}
+              onConfirmPending={handleConfirmPending}
+              onCancelPending={() =>
+                game.pending &&
+                onAction({ type: 'RESPOND', requestId: game.pending.id, cancel: true })
+              }
+              onCancelSelection={ui.resetSelection}
+              onEndPlayPhase={() => onAction({ type: 'END_PLAY_PHASE' })}
+            />
+          </div>
+
+          {/* 下方经典三国杀控制台：宽手牌区 + 紧贴武将左侧的竖排技能 + 与全场等尺寸的自己武将卡 */}
+          <div className="bottom-console-classic">
+            <SelfHandDock
+              cards={self.hand}
+              selectableHandIds={ui.selectableHandIds}
+              selectedHandIds={ui.selectedHandIds}
+              onCardClick={ui.toggleHandCard}
+            />
+            <SelfSkillColumn
+              self={self}
+              legal={ui.legal}
+              pending={game.pending}
+              isBarPending={ui.isBarPending}
+              activeSkill={ui.activeSkill}
+              activeConvert={ui.activeConvert}
+              onToggleActiveSkill={ui.selectActiveSkill}
+              onToggleConvertSkill={ui.selectConvertSkill}
+            />
+            <HeroSeatCard
+              player={self}
+              isSelf
               isResponding={game.pending?.respondingSeat === self.seatIndex}
               damageHit={activeDamage?.targetSeat === self.seatIndex ? activeDamage : null}
-              onInspect={() => setInspectedPlayer(self)}
+              onInspectHero={() => setInspectedPlayer(self)}
             />
           </div>
         </div>

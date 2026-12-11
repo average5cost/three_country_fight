@@ -31,6 +31,20 @@ export function projectGameView(engine: GameEngine, viewerSeat: number): ClientG
       };
     });
 
+    const displayMarks: Record<string, number> = {};
+    for (const [k, v] of Object.entries(p.marks)) {
+      if (v > 0) displayMarks[k] = v;
+    }
+    if (p.activeSkills.some((rs) => rs.id === 'yuji_chanyuan')) displayMarks['chanyuan'] = 1;
+    if (p.activeSkills.some((rs) => rs.id === 'sly_zhixi')) displayMarks['zhixi'] = 1;
+    if (p.zhenguBySeat !== undefined) displayMarks['zhengu'] = 1;
+    if (p.abolishedEquip || p.abolishedJudge) displayMarks['abolished'] = 1;
+
+    const publicZones: Record<string, typeof p.hand> = {};
+    for (const [zk, cards] of Object.entries(p.zones)) {
+      if (cards.length > 0) publicZones[zk] = [...cards];
+    }
+
     return {
       seatIndex: p.seatIndex,
       turnOrder,
@@ -53,7 +67,8 @@ export function projectGameView(engine: GameEngine, viewerSeat: number): ClientG
       equip: { ...p.equip },
       judgeArea: [...p.judgeArea],
       activeSkills,
-      marks: { ...p.marks },
+      marks: displayMarks,
+      publicZones,
       strikesUsed: p.turnFlags.strikesUsed,
       strikeLimit: engine.getStrikeLimit(p),
       handLimit: engine.getHandLimit(p),
@@ -81,7 +96,9 @@ export function projectGameView(engine: GameEngine, viewerSeat: number): ClientG
             ? `等待 ${otherTargetName} 响应【杀】...`
             : pendingReq.type === 'ask_peach'
               ? '等待全场响应【桃】...'
-              : `等待 ${otherTargetName} 响应...`;
+              : pendingReq.type === 'arrange_deck'
+                ? `等待 ${otherTargetName} 发动【${pendingReq.skillName ?? '观星'}】...`
+                : `等待 ${otherTargetName} 响应...`;
     const hideSeatFromOthers =
       !isForViewer && (pendingReq.type === 'ask_wuxie' || pendingReq.type === 'ask_peach');
     const respondingSeat = isBlind
@@ -110,6 +127,8 @@ export function projectGameView(engine: GameEngine, viewerSeat: number): ClientG
       suits: isForViewer ? pendingReq.suits : undefined,
       judgeCard: pendingReq.judgeCard,
       judgeReason: pendingReq.judgeReason,
+      arrangeCards: isForViewer && pendingReq.arrangeCards ? [...pendingReq.arrangeCards] : undefined,
+      arrangeMeta: isForViewer ? pendingReq.arrangeMeta : undefined,
       waitDurationMs: isBlind ? pendingReq.waitDurationMs : undefined,
     };
   }

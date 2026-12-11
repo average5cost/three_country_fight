@@ -1,5 +1,7 @@
 import type { HeroProfile } from '@sgs/shared';
 import { EXTRA_HERO_PROFILES } from './heroesExtra.js';
+import { EXP_HERO_PROFILES_A } from './heroesPackA.js';
+import { EXP_HERO_PROFILES_B } from './heroesPackB.js';
 
 /**
  * 武将静态配置表（严格对齐标准包 + 界限突破编码规范）。
@@ -388,4 +390,6 @@ export const HERO_PROFILES: HeroProfile[] = [
     implemented: true,
   },
   ...EXTRA_HERO_PROFILES,
+  ...EXP_HERO_PROFILES_A,
+  ...EXP_HERO_PROFILES_B,
 ];

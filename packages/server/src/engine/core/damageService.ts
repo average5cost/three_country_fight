@@ -24,6 +24,27 @@ export function executeApplyDamage(
     return;
   }
 
+  // 陆绩【怀橘】（锁定技）：有「橘」标记的角色受到伤害时，防止此伤害并移去 1 枚「橘」
+  if ((target.marks['ju'] ?? 0) > 0) {
+    target.marks['ju'] -= 1;
+    engine.addLog(
+      'skill',
+      `${target.name}触发锁定技【怀橘】，移去 1 枚「橘」标记（剩余 ${target.marks['ju']}）防止了本次伤害！`,
+    );
+    onComplete();
+    return;
+  }
+
+  // 张春华【绝情】（锁定技）：你即将造成的伤害视为失去体力
+  if (
+    sourceSeat !== null &&
+    engine.getEnabledSkills(engine.getPlayer(sourceSeat)).some((s) => s.meta.id === 'yj_jueqing')
+  ) {
+    engine.addLog('skill', `${engine.getPlayer(sourceSeat).name}触发锁定技【绝情】，本次伤害改为体力流失！`);
+    executeLoseHp(engine, targetSeat, amount, onComplete);
+    return;
+  }
+
   target.hp -= amount;
   engine.recordDamageFeedback(targetSeat, amount, nature, false);
   const sourceName = sourceSeat !== null ? engine.getPlayer(sourceSeat).name : '无来源';
@@ -84,6 +105,7 @@ export function executeApplyDamage(
       runSourceDealt();
       return;
     }
+    engine.checkShangshi(target);
     runSkillHookChain(
       engine,
       target,
@@ -121,6 +143,7 @@ export function executeLoseHp(
       onComplete();
       return;
     }
+    engine.checkShangshi(target);
     runSkillHookChain(
       engine,
       target,

@@ -15,8 +15,9 @@ function askStrikesForResponse(
     return;
   }
 
-  const validHand = responder.hand.filter((c) => c.key === 'strike').map((c) => c.id);
-  const conversions = engine.getUsableConversions(responder, 'ask_strike');
+  const locked = responder.turnFlags.lockedByXiongluan;
+  const validHand = locked ? [] : responder.hand.filter((c) => c.key === 'strike').map((c) => c.id);
+  const conversions = locked ? [] : engine.getUsableConversions(responder, 'ask_strike');
   if (validHand.length === 0 && conversions.length === 0) {
     engine.requestBlindWait(
       `等待 ${responder.name} 响应【杀】...`,
@@ -96,11 +97,12 @@ export const TRICK_CARD_HANDLERS: CardHandler[] = [
     canUse(engine, actor) {
       return this.getValidTargets(engine, actor).length > 0;
     },
-    getValidTargets(engine, actor) {
+    getValidTargets(engine, actor, cardUse) {
       return engine.getOtherAliveSeats(actor.seatIndex).filter((seat) => {
+        if (actor.turnFlags.blockedTargetSeats.includes(seat)) return false;
         const target = engine.getPlayer(seat);
         return (
-          engine.canTargetWithCard(target, 'guohe') &&
+          engine.canTargetWithCard(target, 'guohe', cardUse) &&
           engine.getTargetZoneOptions(seat, true).length > 0
         );
       });
@@ -142,11 +144,12 @@ export const TRICK_CARD_HANDLERS: CardHandler[] = [
     canUse(engine, actor) {
       return this.getValidTargets(engine, actor).length > 0;
     },
-    getValidTargets(engine, actor) {
-      const ignoreDist = engine.ignoresTrickDistance(actor);
+    getValidTargets(engine, actor, cardUse) {
       return engine.getOtherAliveSeats(actor.seatIndex).filter((seat) => {
+        if (actor.turnFlags.blockedTargetSeats.includes(seat)) return false;
         const target = engine.getPlayer(seat);
-        if (!engine.canTargetWithCard(target, 'shunshou')) return false;
+        if (!engine.canTargetWithCard(target, 'shunshou', cardUse)) return false;
+        const ignoreDist = engine.ignoresTrickDistance(actor, cardUse, seat);
         if (!ignoreDist && engine.getDistance(actor.seatIndex, seat) > 1) return false;
         return engine.getTargetZoneOptions(seat, true).length > 0;
       });
@@ -188,9 +191,11 @@ export const TRICK_CARD_HANDLERS: CardHandler[] = [
     canUse(engine, actor) {
       return this.getValidTargets(engine, actor).length > 0;
     },
-    getValidTargets(engine, actor) {
-      return engine.getOtherAliveSeats(actor.seatIndex).filter((seat) =>
-        engine.canTargetWithCard(engine.getPlayer(seat), 'duel'),
+    getValidTargets(engine, actor, cardUse) {
+      return engine.getOtherAliveSeats(actor.seatIndex).filter(
+        (seat) =>
+          !actor.turnFlags.blockedTargetSeats.includes(seat) &&
+          engine.canTargetWithCard(engine.getPlayer(seat), 'duel', cardUse),
       );
     },
     resolve(engine, actor, cardUse, targetSeat, done) {
@@ -257,44 +262,57 @@ export const TRICK_CARD_HANDLERS: CardHandler[] = [
       return [];
     },
     resolve(engine, actor, cardUse, _targetSeat, done) {
-      const targets = engine.getOtherAliveSeats(actor.seatIndex);
-      const step = (idx: number) => {
+      const targets = engine
+        .getOtherAliveSeats(actor.seatIndex)
+        .filter((s) => engine.canTargetWithCard(engine.getPlayer(s), 'nanman', cardUse));
+      const runStep = (idx: number) => {
         if (idx >= targets.length || engine.phase === 'game_over') {
           done();
           return;
         }
         const target = engine.getPlayer(targets[idx]);
         if (!target.alive) {
-          step(idx + 1);
+          runStep(idx + 1);
           return;
         }
-        engine.askWuxie('nanman', '南蛮入侵', target.seatIndex, (nullified) => {
-          if (nullified) {
-            engine.addLog('info', `【南蛮入侵】对${target.name}的效果被【无懈可击】抵消。`);
-            step(idx + 1);
-            return;
-          }
-          askStrikesForResponse(
-            engine,
-            target,
-            1,
-            '南蛮入侵',
-            () => step(idx + 1),
-            () => {
-              engine.applyDamage(
-                target.seatIndex,
-                actor.seatIndex,
-                1,
-                cardUse.sourceCards,
-                'normal',
-                'nanman',
-                () => step(idx + 1),
-              );
-            },
-          );
-        });
+        const proceed = () => {
+          engine.askWuxie('nanman', '南蛮入侵', target.seatIndex, (nullified) => {
+            if (nullified) {
+              engine.addLog('info', `【南蛮入侵】对${target.name}的效果被【无懈可击】抵消。`);
+              runStep(idx + 1);
+              return;
+            }
+            askStrikesForResponse(
+              engine,
+              target,
+              1,
+              '南蛮入侵',
+              () => runStep(idx + 1),
+              () => {
+                engine.applyDamage(
+                  target.seatIndex,
+                  actor.seatIndex,
+                  1,
+                  cardUse.sourceCards,
+                  'normal',
+                  'nanman',
+                  () => runStep(idx + 1),
+                );
+              },
+            );
+          });
+        };
+        const multiHooks =
+          targets.length > 1
+            ? engine.getEnabledSkills(target).filter((s) => Boolean(s.hooks?.onBecomingMultiTrickTarget))
+            : [];
+        if (multiHooks.length > 0) {
+          multiHooks[0].hooks!.onBecomingMultiTrickTarget!(engine, target, targets, cardUse, proceed);
+          return;
+        }
+        proceed();
       };
-      step(0);
+      runStep(0);
     },
   },
 

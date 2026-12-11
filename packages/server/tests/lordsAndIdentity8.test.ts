@@ -11,11 +11,11 @@ const heroRepo = new StaticHeroRepository();
 const skillRegistry = new SkillRegistry();
 
 describe('56 名全标界+主公将库与 8人军八身份场', () => {
-  it('武将池包含全部 25 标将 + 25 界将 + 6 经典主公将（共 56 名），所有技能 ID 均已注册', () => {
+  it('武将池包含全部标将、界将、主公将及扩展包（共 75 名），所有技能 ID 均已注册', () => {
     const all = heroRepo.getAll({ enabledOnly: true });
-    expect(all).toHaveLength(56);
+    expect(all).toHaveLength(75);
     expect(all.filter((h) => h.edition === 'std')).toHaveLength(25);
-    expect(all.filter((h) => h.edition === 'limit')).toHaveLength(25);
+    expect(all.filter((h) => h.edition === 'limit')).toHaveLength(28);
     for (const hero of all) {
       for (const sid of hero.skillIds) {
         expect(skillRegistry.get(sid)).toBeDefined();

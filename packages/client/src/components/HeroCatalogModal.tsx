@@ -28,7 +28,7 @@ export const HeroCatalogModal: React.FC<HeroCatalogModalProps> = ({ heroes, onCl
       <div className="modal-box modal-wide" onClick={(e) => e.stopPropagation()}>
         <div className="seat-header" style={{ marginBottom: 12 }}>
           <h3 className="panel-title" style={{ margin: 0 }}>
-            武将图鉴（标准 + 界限 + 经典主公，共 {heroes.length} 名）
+            武将图鉴（标 / 界 / 扩展包，共 {heroes.length} 名）
           </h3>
           <button type="button" className="btn btn-sm" onClick={onClose}>
             关闭
@@ -47,7 +47,7 @@ export const HeroCatalogModal: React.FC<HeroCatalogModalProps> = ({ heroes, onCl
             </button>
           ))}
           <span style={{ width: 12 }} />
-          {(['all', 'std', 'limit', 'feng', 'huo', 'lin', 'shan'] as const).map((e) => (
+          {(['all', 'std', 'limit', 'feng', 'huo', 'lin', 'shan', 'yin', 'lei', 'yj2011', 'sp'] as const).map((e) => (
             <button
               key={e}
               type="button"

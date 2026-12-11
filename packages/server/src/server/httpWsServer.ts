@@ -7,8 +7,11 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { RoomManager } from './roomManager.js';
 import type { ClientSession } from './roomTypes.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CLIENT_DIST_DIR = path.resolve(__dirname, '../../../client/dist');
+const CLIENT_DIST_DIR = process.env.CLIENT_DIST_DIR
+  ? path.resolve(process.env.CLIENT_DIST_DIR)
+  : import.meta.url
+    ? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../client/dist')
+    : path.resolve(process.cwd(), 'app/public');
 
 const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',

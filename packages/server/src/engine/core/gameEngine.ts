@@ -83,6 +83,9 @@ export class GameEngine {
   currentSeat = 0;
   firstTurnSeat = 0;
   extraTurnQueue: number[] = [];
+  guhuoUsedThisTurn = false;
+  shenxianUsedThisTurn = false;
+  tuntianQueue: number[] = [];
   phase: Phase = 'prepare';
   mulliganState: Map<number, MulliganSeatState> | null = null;
   winnerSeats: number[] = [];
@@ -153,6 +156,11 @@ export class GameEngine {
       const count = this.mode.getInitialHandCount(assignments[idx], idx);
       p.hand.push(...this.deck.draw(count));
     });
+    for (const p of this.players) {
+      for (const skill of this.getEnabledSkills(p)) {
+        skill.hooks?.onGameStart?.(this, p);
+      }
+    }
 
     const firstSeat = this.mode.getFirstTurnSeat(assignments);
     this.firstTurnSeat = firstSeat;
@@ -191,9 +199,12 @@ export class GameEngine {
   }
 
   getEnabledSkills(player: PlayerState): SkillDefinition[] {
+    const chanyuanActive =
+      player.hp <= 1 && player.activeSkills.some((rs) => rs.id === 'yuji_chanyuan');
     const list: SkillDefinition[] = [];
     for (const rs of player.activeSkills) {
       if (rs.disabledUntilEndOfTurn) continue;
+      if (chanyuanActive && rs.id !== 'yuji_chanyuan') continue;
       const def = this.skillRegistry.get(rs.id);
       if (!def) continue;
       // 主公技仅在角色身份为「主公」时生效
@@ -203,10 +214,20 @@ export class GameEngine {
     return list;
   }
 
-  acquireSkill(seatIndex: number, skillId: string, source: 'acquired' | 'huashen' = 'acquired'): void {
+  acquireSkill(
+    seatIndex: number,
+    skillId: string,
+    source: 'acquired' | 'huashen' = 'acquired',
+    temporaryUntilEndOfTurn = false,
+  ): void {
     const player = this.getPlayer(seatIndex);
     if (!player || player.activeSkills.some((s) => s.id === skillId)) return;
-    player.activeSkills.push({ id: skillId, source, disabledUntilEndOfTurn: false });
+    player.activeSkills.push({
+      id: skillId,
+      source,
+      disabledUntilEndOfTurn: false,
+      temporaryUntilEndOfTurn,
+    });
   }
 
   disableNonCompulsorySkills(seatIndex: number): void {
@@ -254,11 +275,13 @@ export class GameEngine {
   }
 
   getDistance(fromSeat: number, toSeat: number): number {
-    return calculateSeatDistance(this.players, fromSeat, toSeat, (from, to) => {
+    const from = this.getPlayer(fromSeat);
+    if (from?.turnFlags.meibuDistanceOneSeats.includes(toSeat)) return 1;
+    return calculateSeatDistance(this.players, fromSeat, toSeat, (f, t) => {
       let mod = 0;
-      for (const skill of this.getEnabledSkills(from)) {
+      for (const skill of this.getEnabledSkills(f)) {
         if (skill.modifiers?.distanceFrom) {
-          mod += skill.modifiers.distanceFrom(this, from, to);
+          mod += skill.modifiers.distanceFrom(this, f, t);
         }
       }
       return mod;
@@ -287,27 +310,73 @@ export class GameEngine {
     return 1 + player.turnFlags.extraStrikeLimit;
   }
 
-  canUseAnotherStrike(player: PlayerState): boolean {
+  canUseAnotherStrike(player: PlayerState, cardUse?: CardUse): boolean {
+    if (player.turnFlags.noStrikeThisTurn) return false;
+    if ((player.zones['liang']?.length ?? 0) > 0) return false;
+    if (cardUse && cardUse.effectiveSuit !== 'none' && player.turnFlags.unlimitedSuits.includes(cardUse.effectiveSuit)) {
+      return true;
+    }
+    if (
+      cardUse &&
+      player.turnFlags.qiangwuRank !== undefined &&
+      cardUse.sourceCards.length === 1 &&
+      cardUse.sourceCards[0].rank > player.turnFlags.qiangwuRank
+    ) {
+      return true;
+    }
+    if (player.turnFlags.xiongluanTargetSeat !== undefined) return true;
     return player.turnFlags.strikesUsed < this.getStrikeLimit(player);
   }
 
-  canTargetWithCard(target: PlayerState, cardKey: CardKey): boolean {
+  canTargetWithCard(target: PlayerState, cardKey: CardKey, cardUse?: CardUse): boolean {
+    if (target.abolishedJudge && (cardKey === 'lebusishu' || cardKey === 'bingliang' || cardKey === 'shandian')) {
+      return false;
+    }
     for (const skill of this.getEnabledSkills(target)) {
-      if (skill.modifiers?.canBeTargetedByCard?.(this, target, cardKey) === false) {
+      if (skill.modifiers?.canBeTargetedByCard?.(this, target, cardKey, cardUse) === false) {
         return false;
       }
     }
     return true;
   }
 
-  ignoresTrickDistance(player: PlayerState): boolean {
-    return this.getEnabledSkills(player).some((s) => s.modifiers?.ignoreTrickDistance?.(this, player));
-  }
-
-  ignoresStrikeDistance(player: PlayerState, cardUse: CardUse): boolean {
+  ignoresStrikeDistance(player: PlayerState, cardUse: CardUse, targetSeat?: number): boolean {
+    if (
+      targetSeat !== undefined &&
+      player.turnFlags.xiongluanTargetSeat === targetSeat
+    ) {
+      return true;
+    }
+    if (
+      cardUse.effectiveSuit !== 'none' &&
+      player.turnFlags.unlimitedSuits.includes(cardUse.effectiveSuit)
+    ) {
+      return true;
+    }
+    if (
+      player.turnFlags.qiangwuRank !== undefined &&
+      cardUse.sourceCards.length === 1 &&
+      cardUse.sourceCards[0].rank < player.turnFlags.qiangwuRank
+    ) {
+      return true;
+    }
     return this.getEnabledSkills(player).some((s) =>
       s.modifiers?.ignoreStrikeDistance?.(this, player, cardUse),
     );
+  }
+
+  ignoresTrickDistance(player: PlayerState, cardUse?: CardUse, targetSeat?: number): boolean {
+    if (targetSeat !== undefined && player.turnFlags.xiongluanTargetSeat === targetSeat) {
+      return true;
+    }
+    if (
+      cardUse &&
+      cardUse.effectiveSuit !== 'none' &&
+      player.turnFlags.unlimitedSuits.includes(cardUse.effectiveSuit)
+    ) {
+      return true;
+    }
+    return this.getEnabledSkills(player).some((s) => s.modifiers?.ignoreTrickDistance?.(this, player));
   }
 
   getRequiredDodgesForStrike(attacker: PlayerState, target: PlayerState): number {
@@ -550,11 +619,41 @@ export class GameEngine {
   drawCards(seatIndex: number, count: number): Card[] {
     const player = this.getPlayer(seatIndex);
     if (!player || !player.alive || count <= 0) return [];
-    const drawn = this.deck.draw(count, () => {
+    const fromBottom = this.getEnabledSkills(player).some((s) => s.meta.id === 'yin_cunmu');
+    const onReshuffle = () => {
       this.addLog('system', '牌堆已空，已将弃牌堆重新洗牌！');
-    });
+    };
+    const drawn = fromBottom
+      ? this.deck.drawFromBottom(count, onReshuffle)
+      : this.deck.draw(count, onReshuffle);
     player.hand.push(...drawn);
     return drawn;
+  }
+
+  checkShangshi(player: PlayerState): void {
+    if (!player.alive || this.phase === 'game_over') return;
+    if (!this.getEnabledSkills(player).some((s) => s.meta.id === 'yj_shangshi')) return;
+    const missing = Math.max(0, player.maxHp - player.hp);
+    const need = missing - player.hand.length;
+    if (need <= 0) return;
+    const drawn = this.drawCards(player.seatIndex, need);
+    if (drawn.length > 0) {
+      this.addLog('skill', `${player.name}发动【伤逝】，将手牌补至 ${player.hand.length} 张！`);
+    }
+  }
+
+  discardCardsWithNotify(actorSeat: number, cards: Card[]): void {
+    if (cards.length === 0) return;
+    this.deck.discard(cards);
+    const actor = this.getPlayer(actorSeat);
+    if (!actor || this.phase === 'game_over') return;
+    for (const seat of this.getClockwiseAliveSeats(this.currentSeat)) {
+      const owner = this.getPlayer(seat);
+      if (!owner.alive) continue;
+      for (const skill of this.getEnabledSkills(owner)) {
+        skill.hooks?.onGlobalCardsDiscarded?.(this, owner, actor, cards);
+      }
+    }
   }
 
   removeHandCards(seatIndex: number, cardIds: string[]): Card[] {
@@ -572,6 +671,10 @@ export class GameEngine {
         skill.hooks?.onHandEmpty?.(this, player);
       }
     }
+    if (removed.length > 0) {
+      this.checkShangshi(player);
+      this.queueTuntianIfNeeded(player);
+    }
     return removed;
   }
 
@@ -584,13 +687,71 @@ export class GameEngine {
       for (const skill of this.getEnabledSkills(player)) {
         skill.hooks?.onEquipLost?.(this, player, card);
       }
+      this.queueTuntianIfNeeded(player);
     }
     return card;
   }
 
+  queueTuntianIfNeeded(player: PlayerState): void {
+    if (
+      !player.alive ||
+      this.phase === 'game_over' ||
+      this.phase === 'mulligan' ||
+      player.seatIndex === this.currentSeat
+    ) {
+      return;
+    }
+    if (!this.getEnabledSkills(player).some((s) => s.meta.id === 'shan_tuntian')) return;
+    this.tuntianQueue.push(player.seatIndex);
+  }
+
+  flushTuntianQueue(onAllDone?: () => void): void {
+    if (this.pendingRequest || this.phase === 'game_over' || this.tuntianQueue.length === 0) {
+      onAllDone?.();
+      return;
+    }
+    const seat = this.tuntianQueue.shift()!;
+    const player = this.getPlayer(seat);
+    if (!player?.alive || !this.getEnabledSkills(player).some((s) => s.meta.id === 'shan_tuntian')) {
+      this.flushTuntianQueue(onAllDone);
+      return;
+    }
+    this.requestConfirmSkill(
+      seat,
+      'shan_tuntian',
+      '屯田',
+      '回合外失去了牌，是否发动【屯田】进行判定（非红桃置于武将牌上作为「田」）？',
+      (accepted) => {
+        if (!accepted || !player.alive || this.phase === 'game_over') {
+          this.flushTuntianQueue(onAllDone);
+          return;
+        }
+        this.runJudge(seat, '屯田', (result) => {
+          if (result.suit !== 'heart' && this.deck.canClaimCards([result.card.id])) {
+            const [claimed] = this.deck.claimCards([result.card.id]);
+            if (claimed) {
+              player.zones['tian'] = [...(player.zones['tian'] ?? []), claimed];
+              player.marks['tian'] = player.zones['tian'].length;
+              this.addLog(
+                'skill',
+                `${player.name}【屯田】判定非红桃，将【${claimed.name}】置为「田」（当前 田${player.marks['tian']}）！`,
+              );
+            }
+          } else {
+            this.addLog('info', `${player.name}【屯田】判定为红桃，未能获得「田」。`);
+          }
+          this.flushTuntianQueue(onAllDone);
+        });
+      },
+    );
+  }
+
   equipCard(seatIndex: number, card: Card): void {
     const player = this.getPlayer(seatIndex);
-    if (!card.slot || !player.alive) return;
+    if (!card.slot || !player.alive || player.abolishedEquip) {
+      this.deck.discard([card]);
+      return;
+    }
     this.deck.claimCards([card.id]);
     if (player.equip[card.slot]) {
       const old = this.removeEquipCard(seatIndex, card.slot);
@@ -598,6 +759,9 @@ export class GameEngine {
     }
     player.equip[card.slot] = card;
     this.addLog('action', `${player.name}装备了【${card.name}】。`);
+    for (const skill of this.getEnabledSkills(player)) {
+      skill.hooks?.onEquipPlaced?.(this, player, card);
+    }
   }
 
   placeJudgeCard(targetSeat: number, card: Card): void {

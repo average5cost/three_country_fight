@@ -9,6 +9,21 @@ import { JX_WEI_SHU_SKILLS } from './definitions/jxWeiShu.js';
 import { JX_WU_QUN_SKILLS } from './definitions/jxWuQun.js';
 import { LORDS_WU_WEI_SKILLS } from './definitions/lordsWuWei.js';
 import { LORDS_QUN_SKILLS } from './definitions/lordsQun.js';
+import { EXP_SHU1_SKILLS } from './definitions/expShu1.js';
+import { EXP_SHU2_SKILLS } from './definitions/expShu2.js';
+import { EXP_SHU3_SKILLS } from './definitions/expShu3.js';
+import { EXP_WEI1_SKILLS } from './definitions/expWei1.js';
+import { EXP_WEI2_SKILLS } from './definitions/expWei2.js';
+import { EXP_WU1_SKILLS } from './definitions/expWu1.js';
+import { EXP_WU1B_SKILLS } from './definitions/expWu1b.js';
+import { EXP_WU2_SKILLS } from './definitions/expWu2.js';
+import { EXP_WU3_SKILLS } from './definitions/expWu3.js';
+import { EXP_QUN1_SKILLS } from './definitions/expQun1.js';
+import { EXP_QUN2_SKILLS } from './definitions/expQun2.js';
+import { EXP_QUN2B_SKILLS } from './definitions/expQun2b.js';
+import { EXP_QUN3_SKILLS } from './definitions/expQun3.js';
+import { EXP_YUJI_SKILLS } from './definitions/expYuji.js';
+import { EXP_DENGAI_SKILLS } from './definitions/expDengai.js';
 
 export class SkillRegistry {
   private readonly skills = new Map<string, SkillDefinition>();
@@ -23,6 +38,21 @@ export class SkillRegistry {
     ...JX_WU_QUN_SKILLS,
     ...LORDS_WU_WEI_SKILLS,
     ...LORDS_QUN_SKILLS,
+    ...EXP_SHU1_SKILLS,
+    ...EXP_SHU2_SKILLS,
+    ...EXP_SHU3_SKILLS,
+    ...EXP_WEI1_SKILLS,
+    ...EXP_WEI2_SKILLS,
+    ...EXP_WU1_SKILLS,
+    ...EXP_WU1B_SKILLS,
+    ...EXP_WU2_SKILLS,
+    ...EXP_WU3_SKILLS,
+    ...EXP_QUN1_SKILLS,
+    ...EXP_QUN2_SKILLS,
+    ...EXP_QUN2B_SKILLS,
+    ...EXP_QUN3_SKILLS,
+    ...EXP_YUJI_SKILLS,
+    ...EXP_DENGAI_SKILLS,
   ]) {
     for (const skill of initialSkills) {
       this.register(skill);

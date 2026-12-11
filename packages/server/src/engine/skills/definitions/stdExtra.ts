@@ -1,5 +1,5 @@
-import { formatRank, SUIT_SYMBOL, type Card } from '@sgs/shared';
 import type { SkillDefinition } from '../types.js';
+import { runGuanxing } from './guanxingHelper.js';
 
 export const STD_EXTRA_SKILLS: SkillDefinition[] = [
   // ======================== 曹操/界曹操：护驾（主公技） ========================
@@ -206,40 +206,42 @@ export const STD_EXTRA_SKILLS: SkillDefinition[] = [
       id: 'std_guanxing',
       name: '观星',
       category: 'normal',
-      desc: '准备阶段，你可以观看牌堆顶的两张牌，选择保留在牌堆顶或将其沉底换牌。',
+      desc: '准备阶段，你可以观看牌堆顶的 X 张牌（X 为存活角色数且至多为 5），将其中任意数量的牌以任意顺序置于牌堆顶，其余以任意顺序置于牌堆底。',
     },
     hooks: {
       onPreparePhase(engine, player, next) {
-        const peeked: Card[] = engine.deck.draw(2);
-        if (peeked.length === 0) {
+        const aliveCount = engine.players.filter((p) => p.alive).length;
+        const count = Math.min(5, Math.max(1, aliveCount));
+        runGuanxing(engine, player, { skillId: 'std_guanxing', phase: 'prepare', count }, next);
+      },
+    },
+  },
+  {
+    meta: {
+      id: 'jx_guanxing',
+      name: '观星',
+      category: 'normal',
+      desc: '准备阶段，你可以观看牌堆顶的 5 张牌（存活人数 ≤ 3 时改为 3 张），以任意顺序置于牌堆顶或牌堆底；若准备阶段全部置于牌堆底，结束阶段可再发动一次【观星】。',
+    },
+    hooks: {
+      onPreparePhase(engine, player, next) {
+        const aliveCount = engine.players.filter((p) => p.alive).length;
+        const count = aliveCount > 3 ? 5 : 3;
+        runGuanxing(
+          engine,
+          player,
+          { skillId: 'jx_guanxing', phase: 'prepare', count, canRepeatOnAllBottom: true },
+          next,
+        );
+      },
+      onEndPhase(engine, player, next) {
+        if (!player.turnFlags.guanxingAllBottom) {
           next();
           return;
         }
-        const desc = peeked
-          .map((c) => `${SUIT_SYMBOL[c.suit]}${formatRank(c.rank)}【${c.name}】`)
-          .join('、');
-        engine.setPending({
-          type: 'choose_option',
-          targetSeat: player.seatIndex,
-          prompt: `【观星】：牌堆顶为 ${desc}，请选择处置方式`,
-          canCancel: false,
-          skillId: 'std_guanxing',
-          skillName: '观星',
-          options: [
-            { id: 'keep', label: '保留在牌堆顶（即将摸到）' },
-            { id: 'bottom', label: '全部沉底换新牌' },
-          ],
-          resolve: (res) => {
-            if (res.optionId === 'bottom') {
-              engine.deck.putToBottom(peeked);
-              engine.addLog('skill', `${player.name}发动【观星】，将 ${peeked.length} 张牌置于牌堆底。`);
-            } else {
-              engine.deck.putToTop(peeked);
-              engine.addLog('skill', `${player.name}发动【观星】，将 ${peeked.length} 张牌保留于牌堆顶。`);
-            }
-            next();
-          },
-        });
+        const aliveCount = engine.players.filter((p) => p.alive).length;
+        const count = aliveCount > 3 ? 5 : 3;
+        runGuanxing(engine, player, { skillId: 'jx_guanxing', phase: 'end', count }, next);
       },
     },
   },

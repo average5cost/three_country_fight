@@ -6,6 +6,7 @@ import {
   type ClientAction,
   type PendingRequestView,
 } from '@sgs/shared';
+import { GuanxingModal } from './GuanxingModal.js';
 
 interface PendingModalProps {
   pending: PendingRequestView;
@@ -17,6 +18,7 @@ const MODAL_TYPES = new Set<PendingRequestView['type']>([
   'choose_target_card',
   'choose_suit',
   'choose_option',
+  'arrange_deck',
 ]);
 
 export function isModalPending(pending: PendingRequestView | null): boolean {
@@ -25,6 +27,9 @@ export function isModalPending(pending: PendingRequestView | null): boolean {
 
 export const PendingModal: React.FC<PendingModalProps> = ({ pending, onRespond }) => {
   if (!isModalPending(pending)) return null;
+  if (pending.type === 'arrange_deck') {
+    return <GuanxingModal pending={pending} onRespond={onRespond} />;
+  }
 
   const base = { type: 'RESPOND' as const, requestId: pending.id };
 

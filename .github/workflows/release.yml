@@ -1,0 +1,60 @@
+name: Build & Publish Windows Portable Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '可选：手动发布版本标签（如 v0.3.0）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-win-portable:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & Unit Tests
+        run: |
+          npm run typecheck
+          npm run test
+
+      - name: Package Windows Portable Zip
+        run: npm run package:portable
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sanguosha-win-x64
+          path: release/sanguosha-win-x64.zip
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release/sanguosha-win-x64.zip
+          body: |
+            ## 绿色免安装便携版（Windows 64 位）
+
+            无需安装 Node.js 或任何环境，下载下方 `sanguosha-win-x64.zip` 完整解压后，双击 **「双击开始游戏.bat」** 即可自动启动并在浏览器中游玩！
+
+            - **宿舍联机**：只需 1 位房主下载双击运行，同 Wi-Fi 下其他同学浏览器直接输入终端里显示的局域网地址即可进房，无需下载。
+            - **防火墙提示**：首次联机如弹出 Windows 防火墙提示，勾选「专用网络」并点击「允许访问」即可。

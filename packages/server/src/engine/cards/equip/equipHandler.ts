@@ -5,8 +5,8 @@ function createEquipHandler(key: CardKey): CardHandler {
   return {
     key,
     needsTarget: false,
-    canUse() {
-      return true;
+    canUse(_engine, actor) {
+      return !actor.abolishedEquip;
     },
     getValidTargets() {
       return [];

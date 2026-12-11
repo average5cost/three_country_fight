@@ -1,5 +1,6 @@
 import type { PlayerState } from './types.js';
 import type { GameEngine } from './gameEngine.js';
+import { resolveGuhuoQuestioning } from '../skills/definitions/guhuoHelper.js';
 
 /**
  * 濒死求桃流水线（DyingService）：
@@ -17,9 +18,17 @@ export function resolveDyingIfNeeded(
   }
 
   engine.addLog('damage', `${dying.name}进入濒死状态（体力 ${dying.hp}），需要【桃】救援！`);
+  const turnOwner = engine.getPlayer(engine.currentSeat);
+  const wanshaActive =
+    Boolean(turnOwner?.alive) &&
+    engine.getEnabledSkills(turnOwner).some((s) => s.meta.id === 'lin_wansha');
   const helperSeats = engine
     .getClockwiseAliveSeats(engine.currentSeat)
-    .filter((seat) => engine.mode.canAssistDying(engine.getPlayer(seat), dying));
+    .filter((seat) => {
+      if (!engine.mode.canAssistDying(engine.getPlayer(seat), dying)) return false;
+      if (wanshaActive && seat !== dying.seatIndex && seat !== engine.currentSeat) return false;
+      return true;
+    });
 
   let helperIdx = 0;
   let askedAnyHelper = false;
@@ -49,8 +58,9 @@ export function resolveDyingIfNeeded(
       return;
     }
 
-    const validHand = helper.hand.filter((c) => c.key === 'peach').map((c) => c.id);
-    const conversions = engine.getUsableConversions(helper, 'ask_peach');
+    const locked = helper.turnFlags.lockedByXiongluan;
+    const validHand = locked ? [] : helper.hand.filter((c) => c.key === 'peach').map((c) => c.id);
+    const conversions = locked ? [] : engine.getUsableConversions(helper, 'ask_peach');
     if (validHand.length === 0 && conversions.length === 0) {
       helperIdx++;
       askNextHelper();
@@ -77,6 +87,27 @@ export function resolveDyingIfNeeded(
           helperIdx++;
           askNextHelper();
           return;
+        }
+        if (payload.skillId === 'feng_guhuo' && payload.handCardIds?.[0]) {
+          const hidden = helper.hand.find((c) => c.id === payload.handCardIds![0]);
+          if (hidden) {
+            resolveGuhuoQuestioning(
+              engine,
+              helper,
+              hidden,
+              'peach',
+              '桃',
+              () => {
+                engine.deck.flushResolvingToDiscard([hidden.id]);
+                engine.heal(dying.seatIndex, 1);
+                engine.addLog('heal', `${helper.name}通过【蛊惑】使用【桃】救援了${dying.name}（体力 ${dying.hp}/${dying.maxHp}）！`);
+                if (dying.hp > 0) onDone();
+                else askNextHelper();
+              },
+              () => askNextHelper(),
+            );
+            return;
+          }
         }
         const played = engine.consumeResponseCard(helper, payload, 'peach');
         if (!played) {

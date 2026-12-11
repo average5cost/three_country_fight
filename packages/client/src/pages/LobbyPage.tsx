@@ -44,7 +44,7 @@ export const LobbyPage: React.FC<LobbyPageProps> = ({
         <div>
           <h1 className="title-serif">三国杀 · 极简版</h1>
           <p className="subtitle">
-            全 56 名武将（25 标 + 25 界 + 6 经典主公）· 开放 1v1 / 2v2 / 5人 / 8人军八 · 支持人机与宿舍局域网联机
+            全 {heroCount} 名武将（标 / 界 / 风火林山阴雷 / 一将 / SP）· 开放 1v1 / 2v2 / 5人 / 8人军八 · 支持人机与宿舍局域网联机
           </p>
         </div>
         <div className="row-wrap">
